@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>MOTOSPEED</title>
+<meta name="claude:search" content="MOTOSPEED adalah simulator kecepatan putar motor induksi. Masukkan frekuensi, jumlah kutub, dan putaran rotor atau slip untuk melihat kecepatan sinkron, slip, torsi, status, serta tabel simulasi.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Tata letak: kepala, form dan hasil berdampingan, tabel di bawah */
+:root { --bg:#eef1f4; --panel:#fff; --fg:#15212e; --muted:#566575; --line:#cbd3dc; --accent:#0b5cad; --on-accent:#fff; --baik:#17703a; --awas:#8a5a00; --bahaya:#b3261e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#10161d; --panel:#19222c; --fg:#e6edf4; --muted:#9fb0c0; --line:#324150; --accent:#6db3f2; --on-accent:#0b1622; --baik:#6fd191; --awas:#f0c060; --bahaya:#ff8a80; color-scheme:dark } }
+:root[data-theme="dark"] { --bg:#10161d; --panel:#19222c; --fg:#e6edf4; --muted:#9fb0c0; --line:#324150; --accent:#6db3f2; --on-accent:#0b1622; --baik:#6fd191; --awas:#f0c060; --bahaya:#ff8a80; color-scheme:dark }
+* { box-sizing:border-box }
+body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
+main { max-width:980px; margin:0 auto; padding-block:24px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)) }
+h1 { margin:0; font-size:30px; letter-spacing:.08em } h2 { margin:0 0 12px; font-size:17px }
+header p { margin:4px 0 20px; color:var(--muted) }
+.grid { display:grid; grid-template-columns:minmax(0,340px) minmax(0,1fr); gap:16px; align-items:start }
+@media (max-width:720px) { .grid { grid-template-columns:minmax(0,1fr) } }
+section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:16px; min-width:0 }
+label { display:block; margin-bottom:10px; font-weight:600; font-size:13px }
+input,select { display:block; width:100%; margin-top:4px; padding:9px; font:inherit; font-weight:400; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:4px }
+button { font:inherit; font-weight:600; padding:9px 14px; border-radius:4px; border:1px solid var(--accent); background:transparent; color:var(--accent); cursor:pointer }
+button.utama { background:var(--accent); color:var(--on-accent) }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+.aksi { display:flex; flex-wrap:wrap; gap:8px }
+#pesan { color:var(--bahaya); font-weight:600; margin:10px 0 0 }
+.angka { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:12px 0 }
+.angka div { border-top:2px solid var(--fg); padding-top:6px }
+.angka span { display:block; font-size:12px; color:var(--muted) }
+.angka b { font-size:22px; font-variant-numeric:tabular-nums }
+#status { border:2px solid var(--warna); border-radius:4px; padding:10px 12px }
+#status strong { color:var(--warna); font-size:18px; display:block }
+.putar { display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-top:12px; color:var(--muted); font-size:13px }
+.putar svg { width:120px; height:120px; flex:none }
+.putar p { flex:1; min-width:180px; margin:0 }
+.gulir { overflow-x:auto }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
+th,td { text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap }
+th:first-child,td:first-child { text-align:left }
+th { font-size:12px; color:var(--muted) }
+.bawah { margin-top:16px }
+</style>
+
+<main>
+  <header>
+    <h1>MOTOSPEED</h1>
+    <p>Simulator perhitungan kecepatan putar motor induksi tiga fasa</p>
+  </header>
+
+  <div class="grid">
+    <section>
+      <h2>Data motor</h2>
+      <form id="form" novalidate>
+        <label>Mode hitung
+          <select id="mode">
+            <option value="NR">Dari kecepatan rotor (Nr)</option>
+            <option value="SLIP">Dari slip (s)</option>
+          </select>
+        </label>
+        <label>Frekuensi sumber f (Hz)<input id="f" inputmode="decimal" autocomplete="off"></label>
+        <label>Jumlah kutub P
+          <select id="p"><option>2</option><option selected>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select>
+        </label>
+        <label id="labelNr">Kecepatan rotor Nr (rpm)<input id="nr" inputmode="decimal" autocomplete="off"></label>
+        <label id="labelS" hidden>Slip s (%)<input id="s" inputmode="decimal" autocomplete="off"></label>
+        <label>Daya keluaran Pout (kW), opsional<input id="pout" inputmode="decimal" autocomplete="off"></label>
+        <div class="aksi">
+          <button class="utama" type="submit">Hitung</button>
+          <button type="button" id="contoh">Isi contoh</button>
+          <button type="button" id="reset">Reset</button>
+        </div>
+        <p id="pesan" role="alert"></p>
+      </form>
+    </section>
+
+    <section aria-live="polite">
+      <h2>Hasil</h2>
+      <p id="kosong">Isi data motor lalu tekan Hitung. Hasil dan status motor tampil di sini.</p>
+      <div id="hasil" hidden>
+        <div id="status"><strong id="namaStatus"></strong><span id="saran"></span></div>
+        <div class="angka">
+          <div><span>Kecepatan sinkron Ns</span><b id="outNs"></b></div>
+          <div><span>Kecepatan rotor Nr</span><b id="outNr"></b></div>
+          <div><span>Slip s</span><b id="outS"></b></div>
+          <div><span>Frekuensi rotor fr</span><b id="outFr"></b></div>
+          <div><span>Torsi poros T</span><b id="outT"></b></div>
+        </div>
+        <div class="putar">
+          <svg viewBox="-60 -60 120 120" role="img" aria-label="Animasi medan stator dan rotor">
+            <circle r="54" fill="none" stroke="var(--line)" stroke-width="6"/>
+            <g id="medan"><circle cy="-54" r="6" fill="var(--accent)"/></g>
+            <g id="rotor"><circle r="38" fill="none" stroke="var(--fg)" stroke-width="2"/><path d="M0 0V-38" stroke="var(--fg)" stroke-width="5"/></g>
+          </svg>
+          <p>Titik biru adalah medan stator dan jarum adalah rotor. Gerakannya diperlambat, tetapi perbandingan kecepatannya sesuai hasil.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="tabelan" hidden>
+    <section class="bawah">
+      <h2>Simulasi frekuensi (slip dianggap tetap)</h2>
+      <div class="gulir"><table><thead><tr><th>f (Hz)</th><th>Ns (rpm)</th><th>Nr (rpm)</th></tr></thead><tbody id="tabelF"></tbody></table></div>
+    </section>
+    <section class="bawah">
+      <h2>Perbandingan jumlah kutub</h2>
+      <div class="gulir"><table><thead><tr><th>Kutub</th><th>Ns (rpm)</th></tr></thead><tbody id="tabelP"></tbody></table></div>
+    </section>
+    <section class="bawah">
+      <h2>Riwayat simulasi</h2>
+      <div class="gulir"><table><thead><tr><th>No</th><th>f (Hz)</th><th>P</th><th>Nr (rpm)</th><th>Slip</th><th>Status</th></tr></thead><tbody id="tabelR"></tbody></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+// ===== Struktur data: array dan objek =====
+const daftarKutub = [2, 4, 6, 8];          // untuk tabel perbandingan
+const kutubValid = [2, 4, 6, 8, 10, 12];   // pilihan yang diterima
+let riwayat = [];                          // array of objects
+
+const $ = (id) => document.getElementById(id);
+
+// Ubah teks menjadi angka. Kosong = null, bukan angka = NaN.
+function keAngka(teks) {
+  const t = teks.trim().replace(",", ".");
+  return t === "" ? null : Number(t);
+}
+
+function bacaInput() {
+  return {
+    mode: $("mode").value,
+    f: keAngka($("f").value),
+    P: Number($("p").value),
+    nr: keAngka($("nr").value),
+    s: keAngka($("s").value),
+    pout: keAngka($("pout").value)
+  };
+}
+
+// ===== Validasi: mengembalikan pesan kesalahan, atau "" jika valid =====
+function validasi(d) {
+  if (!Number.isFinite(d.f) || d.f <= 0 || d.f > 400)
+    return "Frekuensi harus berupa angka lebih dari 0 dan maksimal 400 Hz.";
+  if (!kutubValid.includes(d.P))
+    return "Jumlah kutub harus 2, 4, 6, 8, 10, atau 12.";
+  if (d.mode === "NR" && (!Number.isFinite(d.nr) || d.nr < 0))
+    return "Kecepatan rotor harus diisi dengan angka 0 atau lebih.";
+  if (d.mode === "SLIP" && (!Number.isFinite(d.s) || d.s <= 0 || d.s > 100))
+    return "Slip harus diisi lebih dari 0 dan maksimal 100%.";
+  if (d.pout !== null && (!Number.isFinite(d.pout) || d.pout <= 0))
+    return "Daya keluaran harus lebih dari 0, atau kosongkan.";
+  return "";
+}
+
+// ===== Komputasi =====
+function hitung(d) {
+  const Ns = 120 * d.f / d.P;
+  let s, Nr;
+  if (d.mode === "NR") {
+    Nr = d.nr;
+    s = (Ns - Nr) / Ns;
+  } else {
+    s = d.s / 100;
+    Nr = Ns * (1 - s);
+  }
+  const fr = s * d.f;
+  let T = null;
+  if (d.pout !== null && Nr > 0 && Nr < Ns) {
+    T = (d.pout * 1000) / (2 * Math.PI * Nr / 60);
+  }
+  return { f: d.f, P: d.P, Ns, Nr, s, fr, T };
+}
+
+// ===== Percabangan: status berdasarkan slip =====
+// Batas 5% dan 10% adalah asumsi rancangan, bandingkan dengan nameplate.
+function klasifikasi(s) {
+  const x = Math.round(s * 1e9) / 1e9;   // hindari galat pembulatan di batas
+  if (x < 0) return { nama: "Mode generator", warna: "awas", saran: "Rotor lebih cepat dari medan stator. Periksa penggerak luar." };
+  else if (x === 0) return { nama: "Sinkron, tanpa torsi induksi", warna: "awas", saran: "Periksa kembali hasil pengukuran." };
+  else if (x <= 0.05) return { nama: "Normal", warna: "baik", saran: "Lanjutkan operasi." };
+  else if (x <= 0.10) return { nama: "Slip tinggi", warna: "awas", saran: "Cek beban dan tegangan." };
+  else if (x < 1) return { nama: "Slip berlebih", warna: "bahaya", saran: "Kurangi beban dan periksa motor." };
+  else return { nama: "Rotor diam (start atau terkunci)", warna: "bahaya", saran: "Jika bertahan, matikan sumber dan periksa." };
+}
+
+// ===== Tampilan =====
+function format(x, desimal = 2) {
+  return x.toLocaleString("id-ID", { maximumFractionDigits: desimal });
+}
+
+function buatBaris(sel) {
+  return "<tr>" + sel.map((isi) => "<td>" + isi + "</td>").join("") + "</tr>";
+}
+
+let sudutMedan = 0, sudutRotor = 0, kecepatan = 0, rasio = 0;
+
+function tampilkanHasil(h) {
+  $("kosong").hidden = true;
+  $("hasil").hidden = false;
+  $("tabelan").hidden = false;
+  $("namaStatus").textContent = h.status.nama;
+  $("saran").textContent = h.status.saran;
+  $("status").style.setProperty("--warna", "var(--" + h.status.warna + ")");
+  $("outNs").textContent = format(h.Ns) + " rpm";
+  $("outNr").textContent = format(h.Nr) + " rpm";
+  $("outS").textContent = format(h.s * 100) + " %";
+  $("outFr").textContent = format(h.fr) + " Hz";
+  $("outT").textContent = h.T === null ? "Tidak dihitung" : format(h.T) + " N·m";
+  kecepatan = 1.5;          // derajat per bingkai untuk medan stator
+  rasio = h.Nr / h.Ns;      // perbandingan rotor terhadap medan
+}
+
+// Perulangan: tabel frekuensi (for) dan tabel kutub (for)
+function tampilkanTabel(h) {
+  let barisF = "";
+  for (let f2 = 10; f2 <= 60; f2 += 10) {
+    const ns2 = 120 * f2 / h.P;
+    barisF += buatBaris([f2, format(ns2), format(ns2 * (1 - h.s))]);
+  }
+  $("tabelF").innerHTML = barisF;
+
+  let barisP = "";
+  for (let i = 0; i < daftarKutub.length; i++) {
+    barisP += buatBaris([daftarKutub[i], format(120 * h.f / daftarKutub[i])]);
+  }
+  $("tabelP").innerHTML = barisP;
+}
+
+function tampilkanRiwayat() {
+  let baris = "";
+  riwayat.forEach((h, i) => {
+    baris += buatBaris([i + 1, format(h.f), h.P, format(h.Nr), format(h.s * 100) + " %", h.status.nama]);
+  });
+  $("tabelR").innerHTML = baris;
+}
+
+function sembunyikanHasil() {
+  $("kosong").hidden = false;
+  $("hasil").hidden = true;
+  $("tabelan").hidden = true;
+}
+
+function aturMode() {
+  const pakaiNr = $("mode").value === "NR";
+  $("labelNr").hidden = !pakaiNr;
+  $("labelS").hidden = pakaiNr;
+}
+
+// ===== Kejadian (event) =====
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const d = bacaInput();
+  const salah = validasi(d);
+  $("pesan").textContent = salah;
+  if (salah) { sembunyikanHasil(); return; }
+
+  const h = hitung(d);
+  h.status = klasifikasi(h.s);
+  tampilkanHasil(h);
+  tampilkanTabel(h);
+  riwayat.push(h);
+  tampilkanRiwayat();
+});
+
+$("mode").addEventListener("change", aturMode);
+
+$("contoh").addEventListener("click", () => {
+  $("mode").value = "NR";
+  $("f").value = "50";
+  $("p").value = "4";
+  $("nr").value = "1440";
+  $("pout").value = "1,5";
+  $("pesan").textContent = "";
+  aturMode();
+});
+
+$("reset").addEventListener("click", () => {
+  $("form").reset();
+  riwayat = [];
+  $("pesan").textContent = "";
+  aturMode();
+  sembunyikanHasil();
+});
+
+// Animasi putaran (dimatikan bila pengguna memilih gerak minimal)
+function animasi() {
+  sudutMedan = (sudutMedan + kecepatan) % 360;
+  sudutRotor = (sudutRotor + kecepatan * rasio) % 360;
+  $("medan").setAttribute("transform", "rotate(" + sudutMedan + ")");
+  $("rotor").setAttribute("transform", "rotate(" + sudutRotor + ")");
+  requestAnimationFrame(animasi);
+}
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) animasi();
+</script>
+</body>
+</html>
